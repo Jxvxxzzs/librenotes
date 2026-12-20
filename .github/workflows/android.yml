@@ -1,0 +1,136 @@
+name: Android (APK)
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+    paths:
+      - "src-tauri/**"
+      - "src/**"
+      - "package.json"
+      - "package-lock.json"
+      - ".github/workflows/android.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  apk:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Instalar Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Instalar Rust y objetivos Android
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android,armv7-linux-androideabi,i686-linux-android,x86_64-linux-android
+
+      - name: Configurar Java
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Instalar dependencias frontend
+        run: npm ci
+
+      - name: Inicializar proyecto Android
+        run: npm run tauri android init
+
+      - name: Preservar puente IPC (R8/ProGuard)
+        run: |
+          cat > src-tauri/gen/android/app/proguard-ipc.pro <<'EOF'
+          -keep class app.rustwebview.** { *; }
+          -keep class app.tauri.** { *; }
+          -keep class com.tauri.** { *; }
+          -keep class wry.** { *; }
+          -keepclassmembers class * {
+              @android.webkit.JavascriptInterface <methods>;
+          }
+          -keepclassmembers class * {
+              @com.fasterxml.jackson.annotation.JsonProperty <fields>;
+          }
+          -dontwarn app.rustwebview.**
+          -dontwarn app.tauri.**
+          -dontwarn wry.**
+          -dontwarn com.tauri.**
+          EOF
+          BUILD_GRADLE=$(find src-tauri/gen/android -name "build.gradle.kts" | head -1)
+          if [ -z "$BUILD_GRADLE" ]; then
+            echo "ERROR: no se encontró build.gradle.kts en src-tauri/gen/android"
+            find src-tauri/gen -type f \( -name "*.kts" -o -name "*.gradle*" \) | head -30
+            exit 1
+          fi
+          echo "Modificando: $BUILD_GRADLE"
+          sed -i 's/minifyEnabled = true/minifyEnabled = false/g' "$BUILD_GRADLE"
+          sed -i 's/shrinkResources = true/shrinkResources = false/g' "$BUILD_GRADLE"
+          if ! grep -q "proguardFiles" "$BUILD_GRADLE"; then
+            sed -i '/buildTypes/,/}/ s/}/ proguardFiles getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-ipc.pro"\n  }/' "$BUILD_GRADLE" || true
+          fi
+          grep -nE "minifyEnabled|shrinkResources|proguardFiles|proguard-ipc" "$BUILD_GRADLE" || true
+
+      - name: Compilar APK universal (arm64 + armv7)
+        run: npm run tauri android build -- --target aarch64 --target armv7 --apk
+
+      - name: Preparar keystore de firma
+        env:
+          ANDROID_KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
+        run: |
+          if [ -n "$ANDROID_KEYSTORE_B64" ]; then
+            echo "$ANDROID_KEYSTORE_B64" | base64 -d > release.keystore
+            echo "Firmando con el keystore del secret (firma estable entre releases)."
+          else
+            keytool -genkeypair -v -keystore release.keystore -alias pistos \
+              -keyalg RSA -keysize 2048 -validity 10000 \
+              -storepass pisto123 -keypass pisto123 \
+              -dname "CN=Pisto, OU=Demo, O=Jxvxxzzs, L=San Salvador, C=SV"
+            base64 -w0 release.keystore > keystore.b64
+            echo "::notice::Falta el secret ANDROID_KEYSTORE_B64: se generó un keystore temporal."
+          fi
+
+      - name: Guardar keystore.b64 para bootstrap
+        uses: actions/upload-artifact@v4
+        with:
+          name: keystore-bootstrap
+          path: keystore.b64
+          if-no-files-found: ignore
+
+      - name: Firmar APK (universal)
+        run: |
+          APK=$(ls src-tauri/gen/android/app/build/outputs/apk/universal/release/*-unsigned.apk | head -1)
+          APKSIGNER=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort | tail -1)
+          "$APKSIGNER" sign \
+            --ks release.keystore --ks-pass pass:pisto123 --key-pass pass:pisto123 \
+            --out librenotes-universal.apk "$APK"
+          "$APKSIGNER" verify --print-certs librenotes-universal.apk
+
+      - name: Subir APK como artefacto
+        uses: actions/upload-artifact@v4
+        with:
+          name: librenotes-android-apk
+          path: librenotes-universal.apk
+          if-no-files-found: error
+
+      - name: Adjuntar APK al release
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TAG="$GITHUB_REF_NAME"
+          for i in $(seq 1 40); do
+            if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+              echo "Release $TAG disponible."
+              break
+            fi
+            echo "Esperando a que exista la release $TAG… ($i/40)"
+            sleep 15
+          done
+          gh release upload "$TAG" librenotes-universal.apk --repo "$GITHUB_REPOSITORY" --clobber
+          gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name'
