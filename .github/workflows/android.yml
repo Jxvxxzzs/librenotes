@@ -77,7 +77,7 @@ jobs:
           grep -nE "minifyEnabled|shrinkResources|proguardFiles|proguard-ipc" "$BUILD_GRADLE" || true
 
       - name: Compilar APK universal (arm64 + armv7)
-        run: npm run tauri android build -- --target aarch64 --target armv7 --apk
+        run: npx tauri android build --apk
 
       - name: Preparar keystore de firma
         env:
@@ -87,10 +87,10 @@ jobs:
             echo "$ANDROID_KEYSTORE_B64" | base64 -d > release.keystore
             echo "Firmando con el keystore del secret (firma estable entre releases)."
           else
-            keytool -genkeypair -v -keystore release.keystore -alias pistos \
+            keytool -genkeypair -v -keystore release.keystore -alias librenotes \
               -keyalg RSA -keysize 2048 -validity 10000 \
               -storepass pisto123 -keypass pisto123 \
-              -dname "CN=Pisto, OU=Demo, O=Jxvxxzzs, L=San Salvador, C=SV"
+              -dname "CN=LibreNotes, OU=Demo, O=Jxvxxzzs, L=San Salvador, C=SV"
             base64 -w0 release.keystore > keystore.b64
             echo "::notice::Falta el secret ANDROID_KEYSTORE_B64: se generó un keystore temporal."
           fi
