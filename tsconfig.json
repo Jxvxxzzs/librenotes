@@ -1,0 +1,5 @@
+{
+  "extends": "$app/tsconfig",
+  "include": ["src/**/*.ts", "src/**/*.svelte", "src/types.d.ts"],
+  "exclude": ["node_modules", ".svelte-kit", "build", "src/service-worker"]
+}

@@ -1,0 +1,21 @@
+[package]
+name = "librenotes"
+version = "0.1.0"
+description = "Notas local-first, open source y sin cuenta"
+authors = ["Jxvxxzzs"]
+edition = "2024"
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+tauri-plugin-fs = { version = "2" }
+tauri-plugin-dialog = { version = "2" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+uuid = { version = "1", features = ["v4"] }
+chrono = { version = "0.4", features = ["serde"] }
+
+[profile.release]
+opt-level = 3
