@@ -42,7 +42,15 @@ jobs:
         run: npm ci
 
       - name: Inicializar proyecto Android
-        run: npm run tauri android init
+        run: npx tauri android init
+
+      - name: Verificar configuración Android
+        run: |
+          echo "=== Archivos en src-tauri/gen/android ==="
+          find src-tauri/gen/android -type f 2>/dev/null | head -30 || echo "No se encontró directorio gen/android"
+          echo ""
+          echo "=== build.gradle.kts ==="
+          find src-tauri/gen/android -name "build.gradle.kts" -exec cat {} \;
 
       - name: Preservar puente IPC (R8/ProGuard)
         run: |
@@ -76,8 +84,8 @@ jobs:
           fi
           grep -nE "minifyEnabled|shrinkResources|proguardFiles|proguard-ipc" "$BUILD_GRADLE" || true
 
-      - name: Compilar APK universal (arm64 + armv7)
-        run: npx tauri android build --apk
+      - name: Compilar APK Android
+        run: npx tauri android build
 
       - name: Preparar keystore de firma
         env:
@@ -102,9 +110,10 @@ jobs:
           path: keystore.b64
           if-no-files-found: ignore
 
-      - name: Firmar APK (universal)
+      - name: Firmar APK
         run: |
-          APK=$(ls src-tauri/gen/android/app/build/outputs/apk/universal/release/*-unsigned.apk | head -1)
+          APK=$(find src-tauri/gen/android/app/build/outputs/apk -name "*-unsigned.apk" | head -1)
+          echo "APK encontrado: $APK"
           APKSIGNER=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort | tail -1)
           "$APKSIGNER" sign \
             --ks release.keystore --ks-pass pass:pisto123 --key-pass pass:pisto123 \
