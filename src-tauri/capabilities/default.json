@@ -1,0 +1,7 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "default",
+  "description": "Permisos base de LibreNotes: APIs del core. La app solo usa comandos propios, sin plugins.",
+  "windows": ["main"],
+  "permissions": ["core:default"]
+}

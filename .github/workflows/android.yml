@@ -120,6 +120,35 @@ jobs:
             --out librenotes-universal.apk "$APK"
           "$APKSIGNER" verify --print-certs librenotes-universal.apk
 
+      - name: Smoke test en emulador (instala, lanza y captura logcat)
+        uses: reactivecircus/android-emulator-runner@v2
+        continue-on-error: true
+        with:
+          api-level: 30
+          arch: x86_64
+          script: |
+            adb install -r librenotes-universal.apk
+            adb logcat -c
+            adb shell am start -n io.github.jxvxxzzs.librenotes/.MainActivity || \
+              adb shell am start -n io.github.jxvxxzzs.librenotes/io.github.jxvxxzzs.librenotes.MainActivity
+            sleep 12
+            PID=$(adb shell pidof io.github.jxvxxzzs.librenotes | tr -d '\r' || true)
+            echo "PID de la app tras el arranque: '$PID'"
+            if [ -z "$PID" ]; then
+              echo "::error::La app NO sigue viva después de 12s (crash al arranque)"
+            else
+              echo "La app sigue viva. Smoke test OK."
+            fi
+            adb logcat -d > librenotes-logcat.txt || true
+            wc -l librenotes-logcat.txt
+
+      - name: Subir logcat como artefacto (para diagnosticar crashes)
+        uses: actions/upload-artifact@v4
+        with:
+          name: librenotes-logcat
+          path: librenotes-logcat.txt
+          if-no-files-found: ignore
+
       - name: Subir APK como artefacto
         uses: actions/upload-artifact@v4
         with:

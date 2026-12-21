@@ -1,7 +1,21 @@
 /* LibreNotes — diseño moderno, lindo y funcional.
-   Paleta cálida, squircle, tipografía creativa, sombras suaves. */
+   Paleta cálida, squircle, tipografía creativa, sombras suaves.
+   Fuentes empaquetadas localmente: cero dependencia de red. */
 
-@import url("https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Inter:wght@400;500;600&display=swap");
+@font-face {
+  font-family: "Plus Jakarta Sans";
+  src: url("/fonts/plus-jakarta-sans-latin.woff2") format("woff2");
+  font-weight: 200 800;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Inter";
+  src: url("/fonts/inter-latin.woff2") format("woff2");
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+}
 
 :root {
   /* Fondo claro cálido (no blanco puro) */

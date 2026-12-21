@@ -89,21 +89,40 @@ fn delete_note(state: tauri::State<'_, NotesDir>, id: String) -> Result<(), Stri
     Ok(())
 }
 
+// Si algo entra en pánico en el arranque, lo dejamos registrado en logcat
+// (visible con `adb logcat` y en el smoke test de CI) y en un archivo local.
+fn install_panic_hook() {
+  std::panic::set_hook(Box::new(|info| {
+    let msg = format!(
+      "LIBRENOTES-PANIC: {info}\nubicación: {}\n",
+      info
+        .location()
+        .map(|l| format!("{}:{}", l.file(), l.line()))
+        .unwrap_or_else(|| "desconocida".into())
+    );
+    // stdout/stderr llegan a logcat en Android
+    println!("{msg}");
+    eprintln!("{msg}");
+    let _ = std::fs::write("librenotes-panic.log", &msg);
+  }));
+}
+
 // Punto de entrada compartido: escritorio llama run() desde main.rs y
 // Android lo llama vía mobile_entry_point (JNI).
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+  install_panic_hook();
+
   tauri::Builder::default()
-    .plugin(tauri_plugin_fs::init())
-    .plugin(tauri_plugin_dialog::init())
     .setup(|app| {
-      // Directorio de notas: app_data_dir funciona en Windows y Android
-      // (en Android el cwd no es escribible, por eso no usamos rutas relativas).
+      // Directorio de notas: app_data_dir funciona en Windows y Android.
+      // Sin expect(): si fallara, usamos un fallback para no tumbar la app.
       let dir = app
         .path()
         .app_data_dir()
-        .expect("no se pudo resolver el directorio de datos")
-        .join("notes");
+        .ok()
+        .map(|p| p.join("notes"))
+        .unwrap_or_else(|| std::env::temp_dir().join("librenotes-notes"));
       app.manage(NotesDir(dir));
       Ok(())
     })
