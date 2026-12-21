@@ -1,0 +1,8 @@
+﻿gh.exe : failed to get run log: creating cache entry: open C:\Users\Javier\AppData\Local\GitHub 
+CLI\run-log-50699285149-1797811943.zip: Acceso denegado.
+En línea: 6 Carácter: 1
++ & gh run view 50699285149 --repo Jxvxxzzs/librenotes --log 2>&1 | Out ...
++ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (failed to get r...cceso denegado.:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 

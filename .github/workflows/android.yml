@@ -41,26 +41,6 @@ jobs:
       - name: Instalar dependencias frontend
         run: npm ci
 
-      - name: Configurar Android SDK (ya existe en el runner)
-        run: |
-          echo "ANDROID_HOME=$ANDROID_HOME" >> $GITHUB_ENV
-          echo "ANDROID_SDK_ROOT=$ANDROID_HOME" >> $GITHUB_ENV
-          echo "PATH=$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools:$PATH" >> $GITHUB_ENV
-          echo "=== Android SDK encontrado en: $ANDROID_HOME ==="
-          ls $ANDROID_HOME 2>/dev/null || echo "No se encontró $ANDROID_HOME"
-          ls $ANDROID_HOME/cmdline-tools 2>/dev/null || echo "No se encontró cmdline-tools"
-          ls $ANDROID_HOME/platform-tools 2>/dev/null || echo "No se encontró platform-tools"
-          ls $ANDROID_HOME/platforms 2>/dev/null || echo "No se encontró platforms"
-          ls $ANDROID_HOME/build-tools 2>/dev/null || echo "No se encontró build-tools"
-
-      - name: Aceptar licencias de Android SDK
-        run: |
-          yes | $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager --licenses 2>&1 || true
-
-      - name: Instalar componentes de Android SDK
-        run: |
-          $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager "platform-tools" "platforms;android-34" "build-tools;34.0.0" 2>&1 || true
-
       - name: Inicializar proyecto Android
         run: npx tauri android init
 
@@ -105,9 +85,6 @@ jobs:
           grep -nE "minifyEnabled|shrinkResources|proguardFiles|proguard-ipc" "$BUILD_GRADLE" || true
 
       - name: Compilar APK Android
-        env:
-          ANDROID_HOME: ${{ env.ANDROID_HOME }}
-          ANDROID_SDK_ROOT: ${{ env.ANDROID_SDK_ROOT }}
         run: npx tauri android build
 
       - name: Preparar keystore de firma
