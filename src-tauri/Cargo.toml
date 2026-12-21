@@ -5,6 +5,12 @@ description = "Notas local-first, open source y sin cuenta"
 authors = ["Jxvxxzzs"]
 edition = "2024"
 
+[lib]
+# El sufijo `_lib` evita colisiones de nombres en Windows y el crate-type
+# `cdylib` es obligatorio para compilar la app en Android.
+name = "librenotes_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
 [build-dependencies]
 tauri-build = { version = "2", features = [] }
 
