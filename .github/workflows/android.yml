@@ -17,7 +17,7 @@ permissions:
 
 jobs:
   apk:
-    runs-on: ubuntu-22.04
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
 
@@ -41,28 +41,8 @@ jobs:
       - name: Instalar dependencias frontend
         run: npm ci
 
-      - name: Instalar Android SDK y herramientas
-        run: |
-          # Instalar Android SDK command-line tools
-          mkdir -p $HOME/android-sdk/cmdline-tools
-          cd $HOME/android-sdk/cmdline-tools
-          wget -q https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip -o cmdline-tools.zip
-          unzip -q cmdline-tools.zip
-          mv cmdline-tools latest
-          rm cmdline-tools.zip
-          
-          export ANDROID_HOME=$HOME/android-sdk
-          export ANDROID_SDK_ROOT=$HOME/android-sdk
-          export PATH=$PATH:$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools
-          
-          # Aceptar licencias
-          yes | sdkmanager --licenses
-          
-          # Instalar componentes necesarios
-          sdkmanager "platform-tools" "platforms;android-34" "build-tools;34.0.0"
-          
-          echo "ANDROID_HOME=$ANDROID_HOME" >> $GITHUB_ENV
-          echo "ANDROID_SDK_ROOT=$ANDROID_HOME" >> $GITHUB_ENV
+      - name: Instalar Android SDK
+        uses: android-actions/setup-android@v3
 
       - name: Inicializar proyecto Android
         run: npx tauri android init
@@ -108,9 +88,6 @@ jobs:
           grep -nE "minifyEnabled|shrinkResources|proguardFiles|proguard-ipc" "$BUILD_GRADLE" || true
 
       - name: Compilar APK Android
-        env:
-          ANDROID_HOME: ${{ env.ANDROID_HOME }}
-          ANDROID_SDK_ROOT: ${{ env.ANDROID_SDK_ROOT }}
         run: npx tauri android build
 
       - name: Preparar keystore de firma
