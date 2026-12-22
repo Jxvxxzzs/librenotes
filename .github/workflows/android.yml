@@ -138,24 +138,20 @@ jobs:
           script: |
             adb install -r librenotes-universal.apk
             adb logcat -c
-            adb shell am start -n io.github.jxvxxzzs.librenotes/.MainActivity || \
-              adb shell am start -n io.github.jxvxxzzs.librenotes/io.github.jxvxxzzs.librenotes.MainActivity
+            adb shell am start -n io.github.jxvxxzzs.librenotes/.MainActivity
             sleep 15
-            PID=$(adb shell pidof io.github.jxvxxzzs.librenotes | tr -d '\r' || true)
-            echo "PID de la app tras el arranque: '$PID'"
-            if [ -z "$PID" ]; then
-              echo "::error::La app NO sigue viva después de 15s (crash al arranque)"
-            else
-              echo "La app sigue viva. Smoke test OK."
-            fi
-            adb logcat -d > librenotes-logcat.txt || true
-            wc -l librenotes-logcat.txt
+            adb shell pidof io.github.jxvxxzzs.librenotes
+            adb logcat -d -b crash > librenotes-crash.txt
+            adb logcat -d > librenotes-logcat.txt
+            wc -l librenotes-logcat.txt librenotes-crash.txt
 
       - name: Subir logcat como artefacto (para diagnosticar crashes)
         uses: actions/upload-artifact@v4
         with:
           name: librenotes-logcat
-          path: librenotes-logcat.txt
+          path: |
+            librenotes-logcat.txt
+            librenotes-crash.txt
           if-no-files-found: ignore
 
       - name: Subir APK como artefacto
